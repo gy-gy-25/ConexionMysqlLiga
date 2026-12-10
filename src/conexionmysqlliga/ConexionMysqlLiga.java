@@ -18,8 +18,8 @@ import java.sql.PreparedStatement;
  */
 public class ConexionMysqlLiga {
 
-    public static final String DRIVER = "org.sqlite.JDBC";
-    public static final String CONECTOR = "jdbc:sqlite:ligalite.db";
+    private static final String DRIVER = "com.mysql.cj.jdbc.Driver";
+    private static final String CONECTOR = "jdbc:mysql://localhost/liga?useSSL=false&serverTimezone=Europe/Madrid";
 
     /**
      * @param args the command line arguments
@@ -59,7 +59,7 @@ public class ConexionMysqlLiga {
                 case 7 ->
                     modificarGol(sc);
                 case 8 ->
-                    eliminarGol.ejecutar(sc);
+                    eliminarGol(sc);
                 case 9 ->
                     listarGolesXJugador(sc);
                 case 0 -> {
@@ -302,7 +302,9 @@ public class ConexionMysqlLiga {
     }
 
     private static void nuevoGol(Scanner sc) {
-        String cod_partido, minuto, descripcion, cod_jugador, propiaPuerta;
+        String cod_partido, descripcion, cod_jugador;
+        int minuto;
+        boolean propiaPuerta;
         Connection c;
         PreparedStatement ps;
         sc.nextLine();
@@ -310,13 +312,15 @@ public class ConexionMysqlLiga {
         System.out.println("Introduce un código del partido: ");
         cod_partido = sc.nextLine();
         System.out.println("Introduce el minuto del gol: ");
-        minuto = sc.nextLine();
+        minuto = sc.nextInt();
+        sc.nextLine();
         System.out.println("Introduce la descripción del jugador: ");
         descripcion = sc.nextLine();
         System.out.println("Introduce un código de jugador: ");
         cod_jugador = sc.nextLine();
         System.out.println("Introduce si fue en propia puerta (true para si/ false para no): ");
-        propiaPuerta = sc.nextLine();
+        propiaPuerta = sc.nextBoolean();
+        sc.nextLine();
 
         try {
             // Cargar el driver
@@ -326,10 +330,10 @@ public class ConexionMysqlLiga {
             c = DriverManager.getConnection(CONECTOR, "root", "root");
             ps = c.prepareStatement("INSERT INTO goles (cod_partido,minuto,descripcion,cod_jugador,propiaPuerta) VALUES (?,?,?,?,?)");
             ps.setString(1, cod_partido);
-            ps.setString(2, minuto);
+            ps.setInt(2, minuto);
             ps.setString(3, descripcion);
             ps.setString(4, cod_jugador);
-            ps.setString(5, propiaPuerta);
+            ps.setBoolean(5, propiaPuerta);
             ps.executeUpdate();
             System.out.println("Insertado correctamente");
             ps.close();
@@ -354,7 +358,7 @@ public class ConexionMysqlLiga {
 
         try {
             Class.forName(DRIVER);
-            Connection c = DriverManager.getConnection(CONECTOR);
+            Connection c = DriverManager.getConnection(CONECTOR, "root", "root");
 
             PreparedStatement psBuscar = c.prepareStatement("SELECT * FROM Goles WHERE Cod_partido = ? ORDER BY Minuto");
 
@@ -364,60 +368,60 @@ public class ConexionMysqlLiga {
             boolean hayGoles = false;
             while (rs.next()) {
                 hayGoles = true;
-                System.out.println(rs.getString("cod_partido") + " | " + rs.getInt("minuto") + " | " + rs.getString("descripcion") 
+                System.out.println(rs.getString("cod_partido") + " | " + rs.getInt("minuto") + " | " + rs.getString("descripcion")
                         + " | " + rs.getString("cod_jugador") + " | " + rs.getBoolean("propiaPuerta"));
             }
-            
+
             rs.close();
             psBuscar.close();
-            
+
             if (!hayGoles) {
                 System.out.println("No hay goles registrados para ese partido");
                 c.close();
                 return;
             }
-            
+
             System.out.println("\nIntroduce el minuto del gol que quieres modificar: ");
             int minutoOriginal = sc.nextInt();
             sc.nextLine();  // Buffer limpio
-            
+
             PreparedStatement psUno = c.prepareStatement("SELECT * FROM goles WHERE cod_partido = ? AND minuto = ?");
             psUno.setString(1, codPBuscado);
             psUno.setInt(2, minutoOriginal);
             ResultSet rsUno = psUno.executeQuery();
-            
+
             if (rsUno.next()) {
                 System.out.println("Gol seleccionado: " + rsUno.getString("cod_partido") + " | " + rsUno.getInt("minuto") + " | "
                         + rsUno.getString("descripcion") + " | " + rsUno.getString("cod_jugador") + " | " + rsUno.getBoolean("propiaPuerta"));
-                
+
                 System.out.println("¿Estás seguro de que quieres modificarlo? (s/n): ");
                 char respu = sc.next().toLowerCase().charAt(0);
                 sc.nextLine();
-                
+
                 rsUno.close();
                 psUno.close();
-                
+
                 if (respu == 's') {
                     System.out.println("Dime un nuevo código del partido: ");
                     String nuevoCodPart = sc.nextLine();
-                    
+
                     System.out.println("Dime un nuevo minuto del gol: ");
                     int nuevoMin = sc.nextInt();
                     sc.nextLine();
-                    
+
                     System.out.println("Dime una nueva descripción del gol: ");
                     String nuevaDesc = sc.nextLine();
-                    
+
                     System.out.println("Dime un nuevo código del jugador: ");
                     String nuevoCodJug = sc.nextLine();
-                    
+
                     System.out.println("Dime si fue en propia puerta (true para sí / false para no): ");
                     boolean nuevaProPue = sc.nextBoolean();
                     sc.nextLine();
-                    
-                    PreparedStatement psActualizar = c.prepareStatement( "UPDATE Goles SET cod_partido = ?, minuto = ?, descripcion = ?, cod_jugador = ?, propiaPuerta = ? " 
+
+                    PreparedStatement psActualizar = c.prepareStatement("UPDATE Goles SET cod_partido = ?, minuto = ?, descripcion = ?, cod_jugador = ?, propiaPuerta = ? "
                             + "WHERE cod_partido = ? AND minuto = ?");
-                    
+
                     psActualizar.setString(1, nuevoCodPart);
                     psActualizar.setInt(2, nuevoMin);
                     psActualizar.setString(3, nuevaDesc);
@@ -425,12 +429,12 @@ public class ConexionMysqlLiga {
                     psActualizar.setBoolean(5, nuevaProPue);
                     psActualizar.setString(6, codPBuscado);
                     psActualizar.setInt(7, minutoOriginal);
-                    
+
                     int filasAfectadas = psActualizar.executeUpdate();
                     if (filasAfectadas > 0) {
                         System.out.println("Gol actualizado correctamente");
                     }
-                    
+
                     psActualizar.close();
                 } else {
                     System.out.println("Modificación cancelada");
@@ -440,7 +444,7 @@ public class ConexionMysqlLiga {
                 rsUno.close();
                 psUno.close();
             }
-            
+
             c.close();
 
         } catch (ClassNotFoundException e) {
@@ -452,7 +456,6 @@ public class ConexionMysqlLiga {
             System.out.println("Codigo Error:\t" + ex.getErrorCode());
         }
     }
-
 
     private static void listarGolesXJugador(Scanner sc) {
         sc.nextLine(); // Limpia el salto de línea pendiente del menú
@@ -499,6 +502,89 @@ public class ConexionMysqlLiga {
             // 4. Cerrar recursos
             rsJugador.close();
             psJugador.close();
+            c.close();
+
+        } catch (ClassNotFoundException e) {
+            System.getLogger(ConexionMysqlLiga.class.getName()).log(System.Logger.Level.ERROR, (String) null, e);
+        } catch (SQLException ex) {
+            System.out.println("Hubo problemas con la base de datos:");
+            System.out.println("Mensaje:\t" + ex.getMessage());
+            System.out.println("Estado SQL:\t" + ex.getSQLState());
+            System.out.println("Codigo Error:\t" + ex.getErrorCode());
+        }
+    }
+
+    private static void eliminarGol(Scanner sc) {
+        sc.nextLine();
+
+        System.out.println("Introduce el código del partido del gol a eliminar: ");
+        String codPBuscado = sc.nextLine();
+
+        try {
+            Class.forName(DRIVER);
+            Connection c = DriverManager.getConnection(CONECTOR, "root", "root");
+
+            PreparedStatement psBuscar = c.prepareStatement("SELECT * FROM Goles WHERE cod_partido = ? ORDER BY minuto");
+
+            psBuscar.setString(1, codPBuscado);
+            ResultSet rs = psBuscar.executeQuery();
+
+            boolean hayGoles = false;
+            while (rs.next()) {
+                hayGoles = true;
+                System.out.println(rs.getString("cod_partido") + " | " + rs.getInt("minuto") + " | " + rs.getString("descripcion")
+                        + " | " + rs.getString("cod_jugador") + " | " + rs.getBoolean("propiaPuerta"));
+            }
+
+            rs.close();
+            psBuscar.close();
+
+            if (!hayGoles) {
+                System.out.println("No hay goles registrados para ese partido");
+                c.close();
+                return;
+            }
+
+            System.out.println("\nIntroduce el minuto del gol que quieres eliminar: ");
+            int minutoOriginal = sc.nextInt();
+            sc.nextLine();
+
+            PreparedStatement psUno = c.prepareStatement("SELECT * FROM Goles WHERE cod_partido = ? AND minuto = ?");
+            psUno.setString(1, codPBuscado);
+            psUno.setInt(2, minutoOriginal);
+            ResultSet rsUno = psUno.executeQuery();
+
+            if (rsUno.next()) {
+                System.out.println("Gol seleccionado: " + rsUno.getString("cod_partido") + " | " + rsUno.getInt("minuto") + " | "
+                        + rsUno.getString("descripcion") + " | " + rsUno.getString("cod_jugador") + " | " + rsUno.getBoolean("propiaPuerta"));
+
+                System.out.println("¿Estás seguro de que quieres eliminarlo? (s/n): ");
+                char respu = sc.next().toLowerCase().charAt(0);
+                sc.nextLine();
+
+                rsUno.close();
+                psUno.close();
+
+                if (respu == 's') {
+                    PreparedStatement psEliminar = c.prepareStatement("DELETE FROM Goles WHERE cod_partido = ? AND minuto = ?");
+                    psEliminar.setString(1, codPBuscado);
+                    psEliminar.setInt(2, minutoOriginal);
+
+                    int filasAfectadas = psEliminar.executeUpdate();
+                    if (filasAfectadas > 0) {
+                        System.out.println("Gol eliminado correctamente");
+                    }
+
+                    psEliminar.close();
+                } else {
+                    System.out.println("Eliminación cancelada");
+                }
+            } else {
+                System.out.println("No existe ningún gol en ese partido y minuto");
+                rsUno.close();
+                psUno.close();
+            }
+
             c.close();
 
         } catch (ClassNotFoundException e) {
